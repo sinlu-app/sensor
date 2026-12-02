@@ -1,0 +1,20 @@
+name: Sinlú Sensor
+description: Power monitoring on your existing equipment. HA entity mode uses administrator API access.
+version: "0.1.1-rc.3"
+slug: sinlu_sensor_production
+url: https://sinlu.app
+arch: [aarch64, amd64]
+startup: services
+boot: auto
+init: false
+ingress: true
+ingress_port: 787
+panel_icon: mdi:transmission-tower
+panel_title: Sinlú Sensor
+panel_admin: true
+homeassistant_api: true
+hassio_api: false
+environment:
+  SINLU_HA_ENVIRONMENT: production
+schema: false
+image: "ghcr.io/sinlu-app/sinlu-sensor-ha"
