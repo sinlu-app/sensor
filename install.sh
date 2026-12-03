@@ -2,7 +2,8 @@
 set -eu
 
 # This is the published-image installer. The source checkout uses ../install.sh.
-asset_url=https://sinlu.app/sensor
+asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/refs/heads/main
+release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.6@sha256:168ee782e9530adfb23559b75aa689b08ebc7ed4d8dedc9c2937ed18bb41df37
 install_dir=${SINLU_INSTALL_DIR:-"$HOME/sinlu-sensor"}
 
 # Progress reads as a short checklist. On a terminal each step shows a spinner
@@ -321,13 +322,27 @@ case "$PWD" in
     "$HOME"/*) shown_dir="~${PWD#"$HOME"}" ;;
     *) shown_dir=$PWD ;;
 esac
-compose() { docker_cli compose -f "$compose_file" "$@"; }
+ups_overlay=
+compose() {
+    if [ -n "$ups_overlay" ]; then
+        docker_cli compose -f "$compose_file" -f "$ups_overlay" "$@"
+    else
+        docker_cli compose -f "$compose_file" "$@"
+    fi
+}
 
-is_original_macos_compose() {
-    # Replace only the stock config from the first Mac release.
+is_stock_compose_for_upgrade() {
     [ -f "$compose_file" ] && [ ! -L "$compose_file" ] || return 1
-    checksum=$(shasum -a 256 < "$compose_file") || return 1
-    [ "${checksum%% *}" = 65f40dee4b8dbfb3200ae8f44dfbc0a0bb4cbbf904e908c60affe63d341c5bf7 ]
+    case "$system" in
+        Darwin) checksum=$(shasum -a 256 < "$compose_file") || return 1 ;;
+        Linux) checksum=$(sha256sum < "$compose_file") || return 1 ;;
+    esac
+    case "$system:${checksum%% *}" in
+        Darwin:65f40dee4b8dbfb3200ae8f44dfbc0a0bb4cbbf904e908c60affe63d341c5bf7|\
+        Darwin:2b1f83579e3a955cdd89f95c06aa119810ae0e1d20ad422402e5027f443d8cf8|\
+        Linux:08898e2e687925951e373cf33d81ddf0b78dd25e4cb5b9b58bc1e683916d10d8) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 if [ "$system" = Linux ] && [ ! -e .env ]; then
@@ -342,21 +357,25 @@ if [ "$system" = Linux ] && [ ! -e .env ]; then
     esac
 fi
 
-update_macos_port=0
+upgrade_stock_compose=0
 downloaded_config=0
-if [ "$system" = Darwin ] && is_original_macos_compose; then
-    update_macos_port=1
+if is_stock_compose_for_upgrade; then
+    upgrade_stock_compose=1
 fi
 
-if [ ! -e "$compose_file" ] || [ "$update_macos_port" = 1 ]; then
+if [ ! -e "$compose_file" ] || [ "$upgrade_stock_compose" = 1 ]; then
     command -v curl >/dev/null 2>&1 || fail 'This needs curl. Install it, then run the install command again.'
     pending=$(mktemp .compose.XXXXXX)
     fetch "$asset_url/$compose_file" -o "$pending" 2>"$log" \
         || { show_log; fail 'Sinlú Sensor’s setup file couldn’t be downloaded. Check the internet connection, then run the install command again.'; }
     docker_cli compose -f "$pending" config --quiet 2>"$log" \
         || { show_log; fail 'Sinlú Sensor’s setup file didn’t check out. Run the install command again.'; }
-    if [ "$update_macos_port" = 1 ]; then
-        is_original_macos_compose || fail 'Your saved setup changed while this was running. Run the install command again.'
+    downloaded_image=$(docker_cli compose -f "$pending" config --images 2>"$log") \
+        || { show_log; fail 'Sinlú Sensor’s setup file didn’t identify its release image.'; }
+    [ "$downloaded_image" = "$release_image" ] \
+        || fail 'The setup file points to a different Sinlú Sensor release. Run the install command again.'
+    if [ "$upgrade_stock_compose" = 1 ]; then
+        is_stock_compose_for_upgrade || fail 'Your saved setup changed while this was running. Run the install command again.'
         mv -f "$pending" "$compose_file"
     elif [ "$system" = Darwin ]; then
         [ ! -d "$compose_file" ] || fail "$shown_dir/$compose_file is a folder. Move it aside, then run the install command again."
@@ -367,9 +386,8 @@ if [ ! -e "$compose_file" ] || [ "$update_macos_port" = 1 ]; then
     rm -f -- "$pending"
     pending=
     downloaded_config=1
-    if [ "$update_macos_port" = 1 ]; then
+    if [ "$upgrade_stock_compose" = 1 ]; then
         check "Updated your earlier setup in $shown_dir"
-        note 'Its setup page moves to a new address, shown at the end.'
     else
         check "Sinlú Sensor’s files are in $shown_dir"
     fi
@@ -388,6 +406,33 @@ fi
 run 'Starting Sinlú Sensor' 'Sinlú Sensor is running' \
     'Sinlú Sensor didn’t start. Run the install command again; if it happens again, restart Docker first.' \
     compose up -d --wait --wait-timeout 120
+install_usb_ups() {
+    mkdir "$scratch/ups"
+    for asset in ups_install.sh ups_linux.py ups_macos.js; do
+        compose exec -T sensor cat "/app/sinlu_sensor/$asset" > "$scratch/ups/$asset" || return 1
+    done
+    sh "$scratch/ups/ups_install.sh" "$scratch/ups/compose.yaml"
+}
+
+image=$(compose config --images 2>/dev/null | head -n 1)
+case "$image" in
+    ghcr.io/sinlu-app/sinlu-sensor:*|ghcr.io/sinlu-app/sinlu-sensor@sha256:*)
+        if [ "${SINLU_ENABLE_USB_UPS:-1}" = 1 ] &&
+            compose exec -T sensor test -f /app/sinlu_sensor/ups_install.sh >/dev/null 2>&1; then
+            say '  … Setting up USB UPS access'
+            if install_usb_ups; then
+                install -m 0644 "$scratch/ups/compose.yaml" compose.usb-ups.yaml
+                ups_overlay=compose.usb-ups.yaml
+                run 'Connecting USB UPS readings to Sinlú Sensor' 'USB UPS access is ready' \
+                    'The USB UPS connection didn’t start. Rerun the installer to retry.' \
+                    compose up -d --wait --wait-timeout 120
+            else
+                note 'Sinlú Sensor is running. USB UPS access couldn’t be set up.'
+            fi
+        fi
+        ;;
+esac
+
 dashboard=$(compose exec -T sensor python3 -m sinlu_sensor open </dev/null 2>"$log") \
     || { show_log; fail 'Sinlú Sensor is running but didn’t share its address. Run the install command again.'; }
 
