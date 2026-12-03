@@ -1,0 +1,30 @@
+name: sinlu-sensor-macos
+
+services:
+  sensor:
+    image: ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SINLU_MACOS_PORT:-1787}:787"
+    volumes:
+      - sensor-state:/data
+    environment:
+      SINLU_ENVIRONMENT: production
+      SINLU_DOCKER_LOCAL_DASHBOARD: "1"
+      SINLU_PORT: "787"
+      SINLU_PUBLIC_PORT: ${SINLU_MACOS_PORT:-1787}
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.5
+    stop_grace_period: 30s
+    tmpfs: ["/tmp:size=8m,noexec,nosuid,nodev"]
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+
+volumes:
+  sensor-state:
