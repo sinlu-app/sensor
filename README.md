@@ -69,17 +69,29 @@ docker compose up -d
 
 ### With one command
 
-The [installer](install.sh) installs Docker if needed on Debian, Ubuntu, and Raspberry Pi OS 64-bit, then starts Sinlú Sensor. The hosted command will be available once the installer is published.
+The [installer](install.sh) installs Docker if needed on Debian, Ubuntu, and Raspberry Pi OS 64-bit, then starts Sinlú Sensor.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.7/install.sh | sh
+```
 
 ### Open the dashboard
 
-Use the dashboard address on your phone while connected to the same Wi-Fi. The app creates its certificate on first start. [Trust the certificate and sign in](standalone-setup.md) before using the dashboard.
+Use the dashboard address on your phone while connected to the same Wi-Fi. The app creates its certificate on first start. [Trust the certificate and create a username and password](standalone-setup.md) the first time you open the dashboard.
+
+### Remove an installation made with the installer
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.7/uninstall.sh | sh
+```
+
+The uninstaller asks before removing Sinlú Sensor and its local settings. Your sensor and its history stay in the Sinlú app. Docker stays installed.
 
 <details>
 <summary>What Compose sets up</summary>
 <br>
 
-- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.5`, for `amd64` and `arm64`.
+- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.7`, for `amd64` and `arm64`.
 - **Dashboard:** port `1787`. Keep it on your local network.
 - **Network:** Compose creates a bridge network for this project.
 - **Data:** the named volume `sensor-state` keeps the sensor's pairing and settings through restarts and updates.

@@ -2,8 +2,8 @@
 set -eu
 
 # This is the published-image installer. The source checkout uses ../install.sh.
-asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/refs/heads/main
-release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.6@sha256:168ee782e9530adfb23559b75aa689b08ebc7ed4d8dedc9c2937ed18bb41df37
+asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.7
+release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.7@sha256:c90fd4c133479d9e041f871394d0b7eaf89d61158d5a96b16a47ec24e514efed
 install_dir=${SINLU_INSTALL_DIR:-"$HOME/sinlu-sensor"}
 
 # Progress reads as a short checklist. On a terminal each step shows a spinner
@@ -51,10 +51,14 @@ stop_spinner() {
     spinner=
     printf '\r\033[K\033[?25h' >&2
 }
+# step LABEL command...: runs the command with its output in the log, shows
+# LABEL while it works, and leaves the command's exit status in $status.
 # Run the operation in the foreground so Ctrl-C can interrupt it. The spinner
 # runs independently and is restored by cleanup if the installer exits early.
-run() {
-    label=$1; finished=$2; problem=$3; shift 3
+# Call step and run as plain statements, never inside if, && or ||, so set -e
+# still applies inside the command.
+step() {
+    label=$1; shift
     if [ "$live" = 1 ]; then
         printf '\033[?25l' >&2
         spin "$label" &
@@ -67,6 +71,12 @@ run() {
     status=$?
     set -e
     stop_spinner
+}
+# run LABEL DONE PROBLEM command...: a step that shows DONE when it works, or
+# the log and PROBLEM, and stops the install, when it doesn't.
+run() {
+    label=$1; finished=$2; problem=$3; shift 3
+    step "$label" "$@"
     if [ "$status" = 0 ]; then
         check "$finished"
         return 0
@@ -272,7 +282,7 @@ prepare_macos_docker() {
         if docker_ready; then return; fi
     fi
     if [ ! -d "$desktop_app" ]; then install_docker_desktop; fi
-    note 'Opening Docker Desktop. Complete its first-run setup if prompted, then come back here.'
+    note 'Opening Docker Desktop. If it shows setup screens, go through them, then come back here.'
     open -a "$desktop_app"
     run 'Waiting for Docker Desktop to start' 'Docker is running' \
         'Docker Desktop didn’t finish starting. Open it, wait until it says it’s running, then run the install command again.' \
@@ -340,7 +350,9 @@ is_stock_compose_for_upgrade() {
     case "$system:${checksum%% *}" in
         Darwin:65f40dee4b8dbfb3200ae8f44dfbc0a0bb4cbbf904e908c60affe63d341c5bf7|\
         Darwin:2b1f83579e3a955cdd89f95c06aa119810ae0e1d20ad422402e5027f443d8cf8|\
-        Linux:08898e2e687925951e373cf33d81ddf0b78dd25e4cb5b9b58bc1e683916d10d8) return 0 ;;
+        Linux:08898e2e687925951e373cf33d81ddf0b78dd25e4cb5b9b58bc1e683916d10d8|\
+        Darwin:4f5f6c31b87e93a2e40f9673d6c8bcac524a2c10a72d616b7f2a8215ca7fdf98|\
+        Linux:832e7ea1c4a58cf43c17701569b2eb5741f9af66999c627cde52cbb8a1d90d65) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -406,28 +418,63 @@ fi
 run 'Starting Sinlú Sensor' 'Sinlú Sensor is running' \
     'Sinlú Sensor didn’t start. Run the install command again; if it happens again, restart Docker first.' \
     compose up -d --wait --wait-timeout 120
-install_usb_ups() {
+# A UPS plugged in by USB is read on this computer, outside Docker, by a small
+# helper that comes inside the image. It is one line of the checklist like any
+# other step: what it prints (apt and systemd, on Linux) goes to the log, and a
+# password it needs is asked for before its spinner starts. It is optional:
+# when the helper can't be set up, Sinlú Sensor runs without it.
+usb_ups_fits() {
+    # The systems the helper itself accepts; on any other it isn't tried.
+    case "$system" in
+        Darwin) return 0 ;;
+        Linux)
+            case "$(uname -r)" in *[Mm]icrosoft*|*[Ll]inuxkit*) return 1 ;; esac
+            [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+usb_ups_password() {
+    [ "$system" = Linux ] && [ "$(id -u)" != 0 ] || return 0
+    command -v sudo >/dev/null 2>&1 || return 1
+    sudo -n true 2>/dev/null && return 0
+    ( exec </dev/tty ) 2>/dev/null || return 1
+    note 'Getting ready for a UPS plugged in by USB needs your password.'
+    sudo -v
+}
+# Sets up the helper, then restarts Sinlú Sensor with its readings attached.
+# The ready file tells a failed helper (optional) from a failed restart.
+prepare_usb_ups() {
+    rm -rf -- "$scratch/ups"
     mkdir "$scratch/ups"
     for asset in ups_install.sh ups_linux.py ups_macos.js; do
-        compose exec -T sensor cat "/app/sinlu_sensor/$asset" > "$scratch/ups/$asset" || return 1
+        compose exec -T sensor cat "/app/sinlu_sensor/$asset" > "$scratch/ups/$asset"
     done
     sh "$scratch/ups/ups_install.sh" "$scratch/ups/compose.yaml"
+    install -m 0644 "$scratch/ups/compose.yaml" compose.usb-ups.yaml
+    : > "$scratch/ups/ready"
+    ups_overlay=compose.usb-ups.yaml
+    compose up -d --wait --wait-timeout 120
 }
 
 image=$(compose config --images 2>/dev/null | head -n 1)
 case "$image" in
     ghcr.io/sinlu-app/sinlu-sensor:*|ghcr.io/sinlu-app/sinlu-sensor@sha256:*)
-        if [ "${SINLU_ENABLE_USB_UPS:-1}" = 1 ] &&
+        if [ "${SINLU_ENABLE_USB_UPS:-1}" = 1 ] && usb_ups_fits &&
             compose exec -T sensor test -f /app/sinlu_sensor/ups_install.sh >/dev/null 2>&1; then
-            say '  … Setting up USB UPS access'
-            if install_usb_ups; then
-                install -m 0644 "$scratch/ups/compose.yaml" compose.usb-ups.yaml
+            status=1
+            if usb_ups_password; then
+                step 'Getting ready for a UPS plugged in by USB' prepare_usb_ups
+            fi
+            if [ "$status" = 0 ]; then
                 ups_overlay=compose.usb-ups.yaml
-                run 'Connecting USB UPS readings to Sinlú Sensor' 'USB UPS access is ready' \
-                    'The USB UPS connection didn’t start. Rerun the installer to retry.' \
-                    compose up -d --wait --wait-timeout 120
+                check 'Ready for a UPS plugged in by USB'
+            elif [ -e "$scratch/ups/ready" ]; then
+                printf '  ✗ %s\n' "$label" >&2
+                show_log
+                fail 'Sinlú Sensor didn’t start again with the UPS connection. Run the install command again; if it happens again, restart Docker first.'
             else
-                note 'Sinlú Sensor is running. USB UPS access couldn’t be set up.'
+                printf '  %s–%s Not ready for a UPS plugged in by USB\n' "$dim" "$reset" >&2
+                note 'Sinlú Sensor works without it. Run the install command again to try once more.'
             fi
         fi
         ;;
@@ -445,12 +492,44 @@ fi
 compose exec -T sensor python3 -m sinlu_sensor dashboard-ca </dev/null > "$scratch/sinlu-sensor-ca.cer" 2>"$log" \
     || { show_log; fail 'Sinlú Sensor is running but didn’t make its certificate. Run the install command again.'; }
 install -m 0644 "$scratch/sinlu-sensor-ca.cer" sinlu-sensor-ca.cer
-code=$(compose exec -T sensor python3 -m sinlu_sensor dashboard-code </dev/null 2>"$log") \
-    || { show_log; fail 'Sinlú Sensor is running but didn’t give a sign-in code. Run the install command again.'; }
+# The page asks for a username and password the first time it opens (owner,
+# 2026-12-04), so a fresh install ends with just where to open it. A later run
+# says who signs in and can clear it, which is also the way back in after a
+# forgotten password.
+legacy_code=
+if ! username=$(compose exec -T sensor python3 -m sinlu_sensor dashboard-account --show </dev/null 2>"$log"); then
+    if [ "$image" = "$release_image" ] ||
+        ! legacy_code=$(compose exec -T sensor python3 -m sinlu_sensor dashboard-code </dev/null 2>"$log"); then
+        show_log
+        fail 'Sinlú Sensor is running but didn’t answer about its sign-in. Run the install command again.'
+    fi
+fi
 
-printf '\n%sAll set!%s To finish setting up Sinlú Sensor, use your phone on the same Wi-Fi:\n\n' "$bold" "$reset"
+if [ -n "$username" ] && ( exec </dev/tty ) 2>/dev/null; then
+    printf '\n  You sign in to Sinlú Sensor as %s%s%s.\n' "$bold" "$username" "$reset" >&2
+    printf '  Change the username or password? [y/N] ' >&2
+    read -r answer </dev/tty || answer=
+    case $answer in
+        [Yy]*)
+            compose exec -T sensor python3 -m sinlu_sensor dashboard-account --reset </dev/null >/dev/null 2>"$log" \
+                || { show_log; fail 'Sinlú Sensor is running but couldn’t clear its sign-in. Run the install command again.'; }
+            username= ;;
+    esac
+fi
+
+if [ -n "$username" ]; then
+    printf '\n%sAll set!%s To open Sinlú Sensor, use your phone on the same Wi-Fi:\n\n' "$bold" "$reset"
+else
+    printf '\n%sAll set!%s To finish setting up Sinlú Sensor, use your phone on the same Wi-Fi:\n\n' "$bold" "$reset"
+fi
 printf '  1. The first time, copy this file to your phone and trust it:\n'
 printf '     %s\n' "$PWD/sinlu-sensor-ca.cer"
 printf '  2. Open %s%s%s\n' "$bold" "$dashboard" "$reset"
-printf '  3. Sign in with this code: %s%s%s\n' "$bold" "$code" "$reset"
-printf '     %sIt works for five minutes. Run the install command again for a new one.%s\n\n' "$dim" "$reset"
+if [ -n "$username" ]; then
+    printf '  3. Sign in as %s%s%s.\n\n' "$bold" "$username" "$reset"
+elif [ -n "$legacy_code" ]; then
+    printf '  3. Sign in with this code: %s%s%s\n' "$bold" "$legacy_code" "$reset"
+    printf '     %sIt works for five minutes. Run the install command again for a new one.%s\n\n' "$dim" "$reset"
+else
+    printf '  3. Create a username and password there.\n\n'
+fi

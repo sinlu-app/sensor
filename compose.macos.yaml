@@ -2,7 +2,7 @@ name: sinlu-sensor-macos
 
 services:
   sensor:
-    image: ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.6@sha256:168ee782e9530adfb23559b75aa689b08ebc7ed4d8dedc9c2937ed18bb41df37
+    image: ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.7@sha256:c90fd4c133479d9e041f871394d0b7eaf89d61158d5a96b16a47ec24e514efed
     restart: unless-stopped
     ports:
       - "127.0.0.1:${SINLU_MACOS_PORT:-1787}:787"
