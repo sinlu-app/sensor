@@ -2,8 +2,8 @@
 set -eu
 
 # This is the published-image installer. The source checkout uses ../install.sh.
-asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.7
-release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.7@sha256:c90fd4c133479d9e041f871394d0b7eaf89d61158d5a96b16a47ec24e514efed
+asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.8
+release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.8@sha256:b52a23a00b0016914ca19bc010383897009bc31ed0152cbac7450505167135f2
 install_dir=${SINLU_INSTALL_DIR:-"$HOME/sinlu-sensor"}
 
 # Progress reads as a short checklist. On a terminal each step shows a spinner
@@ -352,15 +352,32 @@ is_stock_compose_for_upgrade() {
         Darwin:2b1f83579e3a955cdd89f95c06aa119810ae0e1d20ad422402e5027f443d8cf8|\
         Linux:08898e2e687925951e373cf33d81ddf0b78dd25e4cb5b9b58bc1e683916d10d8|\
         Darwin:4f5f6c31b87e93a2e40f9673d6c8bcac524a2c10a72d616b7f2a8215ca7fdf98|\
-        Linux:832e7ea1c4a58cf43c17701569b2eb5741f9af66999c627cde52cbb8a1d90d65) return 0 ;;
+        Darwin:10f2ed615e1e5f2011bae74066d50d19d18a174e9247545f855b38a20b0eb4d7|\
+        Linux:832e7ea1c4a58cf43c17701569b2eb5741f9af66999c627cde52cbb8a1d90d65|\
+        Darwin:ab4de414301141a9deb18014c16507ba47827736bee7d0abaccf0768a1bc3214|\
+        Linux:dc27c855c4038ce96035b6d12c43fd5984b6daf0d21c3dc295a94460efa8c271) return 0 ;;
         *) return 1 ;;
     esac
 }
 
-if [ "$system" = Linux ] && [ ! -e .env ]; then
+# The page opens on this computer's network address, on a Mac the same as on
+# Linux (owner, 2026-12-04: an old laptop set aside is a sensor like a Pi,
+# opened from a phone, over a VPN or Tailscale). Without one, a Mac falls back
+# to its .local name, as the runtime does with Linux's hostname.
+if [ ! -e .env ]; then
     host=${SINLU_DASHBOARD_HOST:-}
-    if [ -z "$host" ] && command -v ip >/dev/null 2>&1; then
+    if [ -z "$host" ] && [ "$system" = Linux ] && command -v ip >/dev/null 2>&1; then
         host=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}')
+    fi
+    if [ -z "$host" ] && [ "$system" = Darwin ]; then
+        interface=$(route -n get default 2>/dev/null | awk '$1 == "interface:" {print $2; exit}')
+        if [ -n "$interface" ]; then
+            host=$(ipconfig getifaddr "$interface" 2>/dev/null) || host=
+        fi
+        if [ -z "$host" ]; then
+            host=$(scutil --get LocalHostName 2>/dev/null) || host=
+            [ -z "$host" ] || host=$host.local
+        fi
     fi
     case "$host" in
         '') ;;
@@ -460,7 +477,7 @@ image=$(compose config --images 2>/dev/null | head -n 1)
 case "$image" in
     ghcr.io/sinlu-app/sinlu-sensor:*|ghcr.io/sinlu-app/sinlu-sensor@sha256:*)
         if [ "${SINLU_ENABLE_USB_UPS:-1}" = 1 ] && usb_ups_fits &&
-            compose exec -T sensor test -f /app/sinlu_sensor/ups_install.sh >/dev/null 2>&1; then
+            compose exec -T sensor test -f /app/sinlu_sensor/ups_install.sh </dev/null >/dev/null 2>&1; then
             status=1
             if usb_ups_password; then
                 step 'Getting ready for a UPS plugged in by USB' prepare_usb_ups
@@ -482,12 +499,6 @@ esac
 
 dashboard=$(compose exec -T sensor python3 -m sinlu_sensor open </dev/null 2>"$log") \
     || { show_log; fail 'Sinlú Sensor is running but didn’t share its address. Run the install command again.'; }
-
-if [ "$system" = Darwin ]; then
-    printf '\n%sAll set!%s To finish setting up Sinlú Sensor, open this page on this Mac:\n\n' "$bold" "$reset"
-    printf '    %s%s%s\n\n' "$bold" "$dashboard" "$reset"
-    exit 0
-fi
 
 compose exec -T sensor python3 -m sinlu_sensor dashboard-ca </dev/null > "$scratch/sinlu-sensor-ca.cer" 2>"$log" \
     || { show_log; fail 'Sinlú Sensor is running but didn’t make its certificate. Run the install command again.'; }
