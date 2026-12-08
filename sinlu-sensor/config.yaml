@@ -1,6 +1,6 @@
 name: Sinlú Sensor
 description: Power monitoring on your existing equipment. HA entity mode uses administrator API access.
-version: "0.1.2-rc.1"
+version: "1.0.0"
 slug: sinlu_sensor_production
 url: https://sinlu.app
 arch: [aarch64, amd64]
