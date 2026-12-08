@@ -6,6 +6,10 @@ Sinlú Sensor creates its own certificate the first time it starts. Install that
 
 The [installer](install.sh) prints the dashboard address. It saves the public certificate as `~/sinlu-sensor/sinlu-sensor-ca.cer`. Transfer the file from the Pi to your phone and trust it. On iPhone, enable full trust after installing the profile. [Apple’s certificate instructions](https://support.apple.com/en-us/102390)
 
+## Upgrading an existing installation
+
+Rerun the installer to update a standard configuration. The first startup encrypts saved NUT passwords and manually entered Home Assistant tokens. Pairing and saved source settings stay in the existing volume. If you move to another host, transfer the complete Docker volume so the credentials and encryption key move together. A downgrade to a release that predates encryption requires a matching pre-upgrade backup.
+
 ## With Docker Compose
 
 After the [Compose file](compose.yaml) starts the sensor, run these commands in that folder to find the address and export the public certificate.
