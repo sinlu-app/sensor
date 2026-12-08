@@ -2,8 +2,8 @@
 set -eu
 
 # This is the published-image installer. The source checkout uses ../install.sh.
-asset_url=https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.8
-release_image=ghcr.io/sinlu-app/sinlu-sensor:0.1.2-rc.1@sha256:1d86b5a3bf8572e8e1d217978bee70f4ae770182fdb6235846a51fc55b529f87
+asset_url=https://sinlu.app/sensor
+release_image=ghcr.io/sinlu-app/sinlu-sensor:1.0.0@sha256:6dea728f1ebacf9989c6b244f6252d58af876d2d2f5ad5076cd1f5e0bb7aae60
 install_dir=${SINLU_INSTALL_DIR:-"$HOME/sinlu-sensor"}
 
 # Progress reads as a short checklist. On a terminal each step shows a spinner
@@ -357,7 +357,9 @@ is_stock_compose_for_upgrade() {
         Darwin:ab4de414301141a9deb18014c16507ba47827736bee7d0abaccf0768a1bc3214|\
         Linux:dc27c855c4038ce96035b6d12c43fd5984b6daf0d21c3dc295a94460efa8c271|\
         Darwin:51a28d3f3bf122b67f66d0bbc614295faa206444e710ea33b6e3eb508c404a27|\
-        Linux:669e32b146489a663773651b25a4677d1a8c84447add51976fd836101e66cbfa) return 0 ;;
+        Linux:669e32b146489a663773651b25a4677d1a8c84447add51976fd836101e66cbfa|\
+        Darwin:27f9880e4c540fe3797d09162a77d4d003300e4f60424d273feabd5d10b067a2|\
+        Linux:97f623a965d44c858fb5e2f7e2d7e61334be3d8a69fd7ed824b38a2954ce75ef) return 0 ;;
         *) return 1 ;;
     esac
 }

@@ -18,9 +18,9 @@
 
 Pick the one that fits where the sensor will run. Either way, you pair it with the [Sinlú app](https://sinlu.app) on your phone, choose where the power reading comes from, and start monitoring.
 
-| [Home Assistant OS](#install-on-home-assistant-os) | [Linux and Raspberry Pi preview](#install-standalone-with-docker) |
+| [Home Assistant OS](#install-on-home-assistant-os) | [Linux, Raspberry Pi, and macOS](#install-standalone-with-docker) |
 | :-- | :-- |
-| For homes that already run Home Assistant OS. It installs from the App store and opens in the Home Assistant sidebar. | A preview for Raspberry Pi OS 64-bit and Linux servers running on ARM64 or AMD64. |
+| For homes that already run Home Assistant OS. It installs from the App store and opens in the Home Assistant sidebar. | For Raspberry Pi OS 64-bit, Linux servers on ARM64 or AMD64, and Macs with Docker Desktop. |
 
 ---
 
@@ -55,13 +55,15 @@ Good to know:
 
 ---
 
+[Release notes and downloads](https://github.com/sinlu-app/sensor/releases/latest)
+
 ## Install standalone with Docker
 
-The standalone Docker preview runs on Raspberry Pi OS 64-bit and Linux servers with ARM64 or AMD64 processors.
+Sinlú Sensor runs in Docker on Raspberry Pi OS 64-bit, Linux servers with ARM64 or AMD64 processors, and Macs with Docker Desktop.
 
 ### With Docker Compose
 
-On a machine with Docker and Compose, save [`compose.yaml`](compose.yaml) in a new folder, then run:
+Save [`compose.yaml`](compose.yaml) for Linux and Raspberry Pi or [`compose.macos.yaml`](compose.macos.yaml) for macOS in a new folder as `compose.yaml`, then run:
 
 ```sh
 docker compose up -d
@@ -69,11 +71,13 @@ docker compose up -d
 
 ### With one command
 
-The [installer](install.sh) installs Docker if needed on Debian, Ubuntu, and Raspberry Pi OS 64-bit, then starts Sinlú Sensor.
+The [installer](install.sh) installs Docker if needed on Debian, Ubuntu, and Raspberry Pi OS 64-bit, or uses Docker Desktop on macOS, then starts Sinlú Sensor.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.8/install.sh | sh
+curl -fsSL https://sinlu.app/sensor/install.sh | sh
 ```
+
+To upgrade an installation made with the official script, run the same command. The existing Docker volume keeps your pairing, dashboard login, and saved source settings.
 
 ### Open the dashboard
 
@@ -82,7 +86,7 @@ Use the dashboard address on your phone while connected to the same Wi-Fi. The a
 ### Remove an installation made with the installer
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sinlu-app/sensor/v0.1.1-rc.8/uninstall.sh | sh
+curl -fsSL https://sinlu.app/sensor/uninstall.sh | sh
 ```
 
 The uninstaller asks before removing Sinlú Sensor and its local settings. Your sensor and its history stay in the Sinlú app. Docker stays installed.
@@ -91,7 +95,7 @@ The uninstaller asks before removing Sinlú Sensor and its local settings. Your 
 <summary>What Compose sets up</summary>
 <br>
 
-- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:0.1.1-rc.8`, for `amd64` and `arm64`.
+- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:1.0.0`, for `amd64` and `arm64`.
 - **Dashboard:** port `1787`. Keep it on your local network.
 - **Network:** Compose creates a bridge network for this project.
 - **Data:** the named volume `sensor-state` keeps the sensor's pairing and settings through restarts and updates.
