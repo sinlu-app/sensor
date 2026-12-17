@@ -1,3 +1,9 @@
+## 1.0.1
+
+- Sinlú assigns a fresh device ID on new pairings. Already connected installations keep their pairing, settings and history. Upgrade before requesting a new code.
+- Home Assistant supports a second voltage phase.
+- Updated the BusyBox and SQLite packages.
+
 ## 1.0.0
 
 - Reads input voltage, battery level, and other available measurements from a NUT server. Shows a specific error if TLS is unavailable or the server certificate can't be verified.

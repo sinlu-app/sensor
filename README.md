@@ -95,7 +95,7 @@ The uninstaller asks before removing Sinlú Sensor and its local settings. Your 
 <summary>What Compose sets up</summary>
 <br>
 
-- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:1.0.0`, for `amd64` and `arm64`.
+- **Image:** `ghcr.io/sinlu-app/sinlu-sensor:1.0.1`, for `amd64` and `arm64`.
 - **Dashboard:** port `1787`. Keep it on your local network.
 - **Network:** Compose creates a bridge network for this project.
 - **Data:** the named volume `sensor-state` keeps the sensor's pairing and settings through restarts and updates.
