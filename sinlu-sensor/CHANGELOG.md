@@ -1,3 +1,10 @@
+## 1.1.0
+
+- The redesigned dashboard puts power status, session time and accepted pulses together.
+- Sinlú Sensor now checks the live Home Assistant timestamp when a reading looks stale. This helps keep monitoring active when an entity repeatedly reports the same value.
+- Both voltage phases show their latest readings separately from chart history. Outage dips stay inside the chart.
+- If Sinlú rejects a check-in, the sensor verifies its pairing. It asks you to pair again only when Sinlú confirms the pairing is invalid. Your saved input settings stay in place.
+
 ## 1.0.1
 
 - Sinlú assigns a fresh device ID on new pairings. Already connected installations keep their pairing, settings and history. Upgrade before requesting a new code.
