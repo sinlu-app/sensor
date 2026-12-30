@@ -1,3 +1,8 @@
+## 1.1.1
+
+- Sinlú Sensor now syncs saved power readings automatically when the local history queue fills up. The dashboard stays Online while live pulses are confirmed.
+- If you saw `JOURNAL_FULL`, update in place and leave monitoring on. Your pairing, selected inputs and existing history stay in place. Sinlú can recover eligible readings from the last 24 hours.
+
 ## 1.1.0
 
 - The redesigned dashboard puts power status, session time and accepted pulses together.

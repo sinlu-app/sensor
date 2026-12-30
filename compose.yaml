@@ -2,7 +2,7 @@ name: sinlu-sensor
 
 services:
   sensor:
-    image: ghcr.io/sinlu-app/sinlu-sensor:1.1.0@sha256:3b6ab3d6e6a0e3ecabfbd02ae47cae8ebeadc382e79a15bf2147ca662bb025ea
+    image: ghcr.io/sinlu-app/sinlu-sensor:1.1.1@sha256:305687b92447312f20621d5111031834fd06d283fe8312d66c551e8222cdd090
     restart: unless-stopped
     ports:
       - "1787:1787"
