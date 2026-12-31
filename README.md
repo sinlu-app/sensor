@@ -12,7 +12,7 @@
 </p>
 <br>
 
-![Sinlú Sensor's dashboard in a browser. A sensor named Casa de los abuelos is Online, with 18,452 pulses in a 76-hour session. Grid power is On at 123 V, the temperature is 84.2 °F, the battery is at 98%, Internet is Connected, the source is Home Assistant, and its public ID is 7K0QW4H.](docs/screenshots/linux-dashboard.webp)
+![Sinlú Sensor dashboard for Casa de los abuelos. Power is on, the sensor is online, and the two-hour voltage chart shows a current reading of 123 V. The UPS battery is at 98%.](docs/screenshots/linux-dashboard.webp)
 
 ## Two ways to install
 
@@ -37,7 +37,7 @@ Sinlú Sensor installs from the Home Assistant OS **App store**.
 
 The dashboard opens in the main area of Home Assistant, beside the sidebar. You're already signed in through Home Assistant, so there's no second account and no port to open.
 
-![Home Assistant with Sinlú Sensor selected in the sidebar. The dashboard fills the main area: Casa de mamá is Online, grid power is On at 121 V, the temperature is 91.4 °F, the battery is at 86%, Internet is Connected, the source is Home Assistant, and its public ID is 4R0ZT8M. Voltage, temperature and battery each have a Change button.](docs/screenshots/home-assistant-dashboard.webp)
+![Sinlú Sensor selected in the Home Assistant sidebar. Casa de mamá has power at 121 V, with Generac configured as backup. The Change buttons let you choose the voltage, backup power and temperature readings.](docs/screenshots/home-assistant-dashboard.webp)
 
 To add it from the Home Assistant terminal instead:
 
