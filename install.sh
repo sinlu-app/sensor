@@ -3,7 +3,7 @@ set -eu
 
 # This is the published-image installer. The source checkout uses ../install.sh.
 asset_url=https://sinlu.app/sensor
-release_image=ghcr.io/sinlu-app/sinlu-sensor:1.1.1@sha256:305687b92447312f20621d5111031834fd06d283fe8312d66c551e8222cdd090
+release_image=ghcr.io/sinlu-app/sinlu-sensor:1.1.2@sha256:c30605188743d31dcf0ba6b695e4a95d6539d60aad9622ade12ce818cec4d16b
 install_dir=${SINLU_INSTALL_DIR:-"$HOME/sinlu-sensor"}
 
 # Progress reads as a short checklist. On a terminal each step shows a spinner

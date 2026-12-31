@@ -1,3 +1,9 @@
+## 1.1.2
+
+- When the selected Generac MobileLink backup status is `Running`, Sinlú keeps the utility outage open even if the generator brings the house back to 120 V. A fresh `Ready` status and a positive primary reading confirm that grid power is back.
+- If the backup status briefly stops responding, Sinlú retries the reading. A scheduled `Exercising` cycle alone does not start an outage.
+- Update in place from Home Assistant to keep your pairing, selected entities and history.
+
 ## 1.1.1
 
 - Sinlú Sensor now syncs saved power readings automatically when the local history queue fills up. The dashboard stays Online while live pulses are confirmed.
